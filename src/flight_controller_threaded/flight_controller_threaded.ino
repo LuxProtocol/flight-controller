@@ -92,7 +92,7 @@ bool debug = false;
 #define PWM_FREQUENCY       250   // Hz
 #define PWM_RESOLUTION      12    // bits  →  0 – 4095
 
-int throttle_pwm = 1475;   // hover-ish baseline, tune for your build
+int throttle_pwm = 1300;   // hover-ish baseline, tune for your build 1475
 #define MIN_PWM           1138
 #define MAX_PWM           2512
 #define OFF_PWM           256

@@ -26,8 +26,8 @@ sh2_SensorValue_t sensorValue;
 #define RR_M 37
 
 // --- IMU I2C Pins
-#define GYRO_SDA 9      //QWIIC - Blue
-#define GYRO_SCL 10     //QWIIC - Yellow
+#define GYRO_SDA 15      //QWIIC - Blue
+#define GYRO_SCL 16     //QWIIC - Yellow
 
 // --- Status LED Pins
 //#define R_LED = 5;

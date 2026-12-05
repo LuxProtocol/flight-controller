@@ -14,16 +14,16 @@
 #include "core_usage.h"
 #include "notes.h"
 
-#define BNO08X_RESET -1
+#define BNO08X_RESET 13
 Adafruit_BNO08x bno08x(BNO08X_RESET);
 sh2_SensorValue_t sensorValue;
 
 // ---------------- Hardware Pins ----------------
 // --- Motor Pins
-#define FL_M 39
-#define FR_M 38
-#define RL_M 36
-#define RR_M 37
+#define FL_M 7    //M4
+#define FR_M 2    //M2
+#define RL_M 1    //M1
+#define RR_M 6    //M3
 
 // --- IMU I2C Pins
 #define GYRO_SDA 15      //QWIIC - Blue
@@ -131,7 +131,7 @@ temperature_sensor_config_t temp_sensor_config = TEMPERATURE_SENSOR_CONFIG_DEFAU
 void setupIMU() {
   Wire.begin(GYRO_SDA, GYRO_SCL);
   bno08x.begin_I2C(0x4A, &Wire);
-  bno08x.enableReport(SH2_ROTATION_VECTOR, 5000);   // 5ms = 200Hz
+  bno08x.enableReport(SH2_GAME_ROTATION_VECTOR, 5000);   // 5ms = 200Hz
   bno08x.enableReport(SH2_GYROSCOPE_CALIBRATED, 5000);
   lastMicros = micros();
 }
@@ -192,11 +192,11 @@ void quatToEuler(float qr, float qi, float qj, float qk,
 bool readIMU() {
   bool updated = false;
   while (bno08x.getSensorEvent(&sensorValue)) {
-    if (sensorValue.sensorId == SH2_ROTATION_VECTOR) {
-      quatToEuler(sensorValue.un.rotationVector.real,
-                  sensorValue.un.rotationVector.i,
-                  sensorValue.un.rotationVector.j,
-                  sensorValue.un.rotationVector.k,
+    if (sensorValue.sensorId == SH2_GAME_ROTATION_VECTOR) {
+      quatToEuler(sensorValue.un.gameRotationVector.real,
+                  sensorValue.un.gameRotationVector.i,
+                  sensorValue.un.gameRotationVector.j,
+                  sensorValue.un.gameRotationVector.k,
                   currentRoll, currentPitch, currentYaw);
       updated = true;
       if (!yawHoldSet) { yawHold = currentYaw; yawHoldSet = true; }
@@ -425,9 +425,13 @@ void flightController(void *pvParameters) {
   float desiredY = 0.0; // forward/back
   float desiredZ = 0.0; // vertical
 
+  setupIMU();
+
   for(;;){
   lastWakeTime = xTaskGetTickCount();
   // Replace these with real RC/joystick input, normalized to [-1, 1]
+
+  if (bno08x.wasReset()) Serial.println("Gyro was Reset!");
 
   m = computeMotorOutputs(desiredX, desiredY, desiredZ);
 
@@ -462,7 +466,6 @@ void flightController(void *pvParameters) {
 // ---------------- System Management ----------------
 void setup() {
   Serial.begin(115200);
-  setupIMU();
   setupESC();
   temperature_sensor_install(&temp_sensor_config, &temp_handle);
 

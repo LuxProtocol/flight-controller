@@ -33,7 +33,7 @@ static char *lines[SYSMON_MAX_LINES];
 // Only the LIGHT module is identified by its sense-pin voltage.
 // Grove AI, Portenta AI and Environmental modules have no sense pin wired,
 // so they are detected through the health API instead (see "Module health").
-#define LIGHT_MODULE          3100    //  2.5V
+#define LIGHT_MODULE          2500    //  2.5V
 // (unused now - no sense pin on these modules)
 //#define GROVE_AI_MODULE       2500    //  2.0V
 //#define PORTENTA_AI_MODULE    1850    //  1.5V
@@ -41,8 +41,8 @@ static char *lines[SYSMON_MAX_LINES];
 
 #define ATTACHMENT_1        18
 #define ATTACHMENT_1_SENSE  17
-#define ATTACHMENT_2        12
-#define ATTACHMENT_2_SENSE  13
+#define ATTACHMENT_2        5
+#define ATTACHMENT_2_SENSE  4
 uint8_t togglePin = 0;
 bool ledState = false;
 
@@ -204,6 +204,14 @@ void handleToggle(AsyncWebServerRequest *request){
     request->send(500, "text/plain", "No toggle pin configured");
     return;
   }
+  else if (attachments[0]==ATT_LIGHT) {
+    request->send(500, "text/plain", "toggle pin should be __");
+    return;
+  }
+  else if (attachments[0]==ATT_LIGHT) {
+    request->send(500, "text/plain", "toggle pin should be ");
+    return;
+  }
   digitalWrite(togglePin, HIGH);
   delay(PRESS_MS);
   digitalWrite(togglePin, LOW);
@@ -277,7 +285,7 @@ static bool getFloatArg(AsyncWebServerRequest *request, const char *name, float 
   return false;
 }
  
-// AI module reports correction ~1/s:  /acc/ai/data?dx=1.5&dy=-0.8[&type=portenta][&port=1]
+// AI module reports correction ~1/s:  /acc/ai/data?dx=1.5&dy=-0.8[&w=40&h=32][&type=portenta][&port=1]
 // type defaults to grove; pass type=portenta when the Portenta is the sender.
 void aiData(AsyncWebServerRequest *request){
   float dx, dy;
@@ -297,6 +305,16 @@ void aiData(AsyncWebServerRequest *request){
   }
   markHealth(m, request);
  
+  // Push the offset to the web console so it can draw the target on the camera image
+  // Optional bounding-box size (w, h), in the same pixel units as dx/dy
+  float bw = 0, bh = 0;
+  const bool hasBox = getFloatArg(request, "w", bw) && getFloatArg(request, "h", bh) && bw > 0 && bh > 0;
+
+  char msg[72];
+  if (hasBox) snprintf(msg, sizeof msg, "dx: %.1f, dy: %.1f, w: %.0f, h: %.0f", dx, dy, bw, bh);
+  else        snprintf(msg, sizeof msg, "dx: %.1f, dy: %.1f", dx, dy);
+  events.send(msg, "aiData", millis());
+
   // TODO: hand dx/dy to the flight controller here if it should act on them immediately
   request->send(200, "text/plain", "OK");
 }
@@ -362,6 +380,8 @@ void webApplication(void *pvParameters)
     if (millis() - lastAttachScan >= ATTACH_SCAN_MS) {
       lastAttachScan = millis();
       checkAttachments();
+      if(attachments[0]==ATT_LIGHT) togglePin=ATTACHMENT_1;
+      if(attachments[1]==ATT_LIGHT) togglePin=ATTACHMENT_2;
     }
 
     if (millis() - lastRun >= 2500) {
